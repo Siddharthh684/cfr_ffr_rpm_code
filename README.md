@@ -1,85 +1,98 @@
 # CH32V203 Vehicle Telemetry System
 
-A bare-metal embedded telemetry project developed using the **WCH CH32V203 microcontroller**. The firmware measures coolant flow rate (CFR), fuel flow rate (FFR), and engine RPM using pulse-based sensors and timer input capture.
+A bare-metal embedded telemetry project developed using the WCH CH32V203 microcontroller. The system measures Coolant Flow Rate (CFR), Fuel Flow Rate (FFR), and engine RPM using pulse-based sensors.
 
 ## Features
 
-- **Coolant Flow Rate (CFR):** Measures pulse frequency and calculates flow rate and accumulated volume.
-- **Fuel Flow Rate (FFR):** Measures pulse frequency and calculates flow rate and accumulated volume.
-- **Engine RPM:** Calculates engine speed from the frequency of incoming pulses.
-- **Timer Input Capture:** Uses TIM2 to capture incoming sensor pulses.
-- **UART Telemetry:** Sends formatted measurement data over a serial connection.
-- **Periodic Reporting:** Updates telemetry approximately every 100 ms.
+- Coolant flow rate measurement (CFR).
+- Fuel flow rate measurement (FFR).
+- Engine RPM measurement.
+- Timer input capture for sensor pulse measurement.
+- Interrupt-based pulse counting and frequency calculation.
+- UART-based serial telemetry.
+- Periodic measurement updates.
 
-## Hardware and Pin Configuration
+## Hardware Pin Configuration
 
-| Function | CH32V203 Pin | Peripheral |
+| Function | GPIO Pin | Peripheral |
 |---|---|---|
 | CFR sensor | PA0 | TIM2 Channel 1 |
 | FFR sensor | PA1 | TIM2 Channel 2 |
 | RPM sensor | PA2 | TIM2 Channel 3 |
-| UART TX | PA9 | USART1 |
-| UART RX | PA10 | USART1 |
+| UART TX | PA9 | USART1 TX |
+| UART RX | PA10 | USART1 RX |
 
-The sensor input pins are configured as inputs with pull-ups. TIM2 captures falling edges from all three sensor inputs.
+All three sensor signals are connected to the same timer peripheral, TIM2, using separate input capture channels.
 
-## Measurement Method
+## Timer Configuration
 
-The firmware uses timer input capture to measure the time between consecutive sensor pulses.
+### Sensor Pulse Measurement
 
-- Pulse count is used to calculate accumulated volume.
-- Pulse frequency is used to calculate flow rate.
-- RPM is calculated using the measured pulse frequency and pulses-per-revolution setting.
+- Timer: TIM2
+- CFR input: PA0
+- FFR input: PA1
+- RPM input: PA2
+- Timer input capture is used to measure pulse intervals.
+- Pulse counting and frequency measurement are handled through interrupts.
 
-The TIM2 timer is configured for a **100 kHz tick frequency**, corresponding to a 10 µs timer resolution.
+The timer configuration and input capture settings are implemented in the speed module.
+
+## Measurement and Calculation
+
+The firmware uses the incoming sensor pulses to calculate:
+
+- **CFR:** Flow rate and accumulated coolant volume.
+- **FFR:** Flow rate and accumulated fuel volume.
+- **RPM:** Engine speed based on pulse frequency and pulses per revolution.
+
+Frequency measurements are used for flow-rate and RPM calculations, while pulse counts are used to calculate accumulated volume.
 
 ## Calibration Constants
 
-The current source code uses the following calibration values:
+The intended calibration values are:
 
-| Parameter | Current value |
-|---|---:|
-| CFR volume per pulse | 3.590 mL |
-| FFR volume per pulse | 3.590 mL |
-| RPM pulses per revolution | 1 |
+| Parameter | Value | Fixed-point representation |
+|---|---:|---:|
+| CFR volume per pulse | 2.222 mL | `2222` |
+| FFR volume per pulse | 0.460 mL | `460` |
+| RPM pulses per revolution | 1 | `1` |
 
-The flow sensor calibration values are represented internally using fixed-point arithmetic with a scaling factor of 1000.
+The flow calibration values use a scaling factor of 1000.
 
-These values should be updated if the sensors are recalibrated.
-
-## Telemetry Output
-
-The firmware periodically transmits:
-
-- Engine RPM
-- RPM pulse frequency
-- RPM pulse count
-- CFR flow rate and accumulated volume
-- FFR flow rate and accumulated volume
-- CFR and FFR pulse counts
-
-Example output format:
-
-```text
-RPM: <value> (<frequency> Hz, P:<pulses>) |
-CFR: <flow rate> mL/min (V:<volume> mL, P:<pulses>) |
-FFR: <flow rate> mL/min (V:<volume> mL, P:<pulses>)
+```c
+#define CFR_ML_PER_PULSE_X1000  2222ULL
+#define FFR_ML_PER_PULSE_X1000  460ULL
 ```
+
+Calibration values should be verified against the actual sensors.
+
+## UART Telemetry
+
+Serial communication is implemented using USART1.
+
+| UART Signal | GPIO |
+|---|---|
+| TX | PA9 |
+| RX | PA10 |
+
+The firmware periodically transmits the measured RPM, flow rates, accumulated volumes, and pulse counts.
 
 ## Firmware Structure
 
-- `main.c` — System initialization, measurement calculations and telemetry reporting.
-- `speed.c` — TIM2 configuration, input capture interrupt handling, frequency measurement and pulse counting.
-- `speed.h` — Function declarations and timer channel mapping.
-- `clock.c / clock.h` — Clock initialization.
-- `uart.c / uart.h` — UART initialization and serial communication.
+- `main.c` — Application initialization, measurement calculations, and telemetry reporting.
+- `speed.c` — Timer configuration, sensor input capture, frequency measurement, and pulse counting.
+- `speed.h` — Speed module declarations.
+- `uart.c` — USART1 initialization and serial transmission.
+- `uart.h` — UART function declarations.
 
-## Development
+## Development Environment
 
-The project uses the CH32V203 microcontroller and the `ch32fun` framework for low-level peripheral access.
+- Microcontroller: WCH CH32V203
+- Programming language: C
+- Framework: ch32fun
+- Build environment: PlatformIO
+- Serial communication: USART1
 
-The firmware is written in C and uses hardware timer peripherals and interrupts for pulse measurement.
+## Project Objective
 
-## Project Purpose
-
-This project is intended for vehicle data acquisition and monitoring. It provides real-time measurements of engine RPM, coolant flow rate and fuel flow rate through a microcontroller-based telemetry system.
+The objective is to develop a microcontroller-based vehicle telemetry system capable of monitoring engine RPM, coolant flow rate, and fuel flow rate using the CH32V203.
